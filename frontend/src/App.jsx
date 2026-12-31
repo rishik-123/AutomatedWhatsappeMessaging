@@ -299,80 +299,107 @@ export default function App() {
   const pendingList = getPending(false);
   const firstValid = people.find((x) => x.p.ok);
 
+  const domToWhatsApp = (node) => {
+    if (!node) return "";
+    if (node.nodeType === Node.TEXT_NODE) {
+      return node.nodeValue || "";
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return "";
+
+    const tag = node.tagName.toLowerCase();
+    if (tag === "br") return "\n";
+
+    let inner = "";
+    node.childNodes.forEach((child, idx) => {
+      const childTag =
+        child.nodeType === Node.ELEMENT_NODE ? child.tagName.toLowerCase() : "";
+      const isBlock = childTag === "div" || childTag === "p";
+      if (isBlock && idx > 0 && !inner.endsWith("\n")) {
+        inner += "\n";
+      }
+      inner += domToWhatsApp(child);
+    });
+
+    const wrapMarker = (marker, text) => {
+      if (!text.trim()) return text;
+      const lead = text.match(/^\s*/)[0];
+      const trail = text.match(/\s*$/)[0];
+      const core = text.slice(lead.length, text.length - trail.length);
+      return `${lead}${marker}${core}${marker}${trail}`;
+    };
+
+    if (tag === "b" || tag === "strong") return wrapMarker("*", inner);
+    if (tag === "i" || tag === "em") return wrapMarker("_", inner);
+    if (tag === "s" || tag === "strike" || tag === "del") {
+      return wrapMarker("~", inner);
+    }
+    if (tag === "code") return wrapMarker("```", inner);
+    if (tag === "u") {
+      return [...inner]
+        .map((ch) => (ch === "\n" || ch === "\r" ? ch : ch + "\u0332"))
+        .join("");
+    }
+    return inner;
+  };
+
+  const fixWordBoundaries = (text) =>
+    text
+      .replace(/([A-Za-z0-9])(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g, "$1\u200B$2")
+      .replace(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)([A-Za-z0-9])/g, "$1\u200B$2");
+
+  const syncEditorToTemplate = () => {
+    if (!tplRef.current) return;
+    const raw = domToWhatsApp(tplRef.current).replace(/\u00A0/g, " ");
+    setTplBody(fixWordBoundaries(raw));
+  };
+
+  useEffect(() => {
+    if (tplRef.current && !tplRef.current.textContent) {
+      tplRef.current.textContent = DEFAULT_TEMPLATE;
+    }
+  }, []);
+
   const insertToken = (token) => {
     const el = tplRef.current;
     if (!el) {
       setTplBody((prev) => prev + token);
       return;
     }
-    const start = el.selectionStart ?? tplBody.length;
-    const end = el.selectionEnd ?? tplBody.length;
-    const next = tplBody.slice(0, start) + token + tplBody.slice(end);
-    setTplBody(next);
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(start + token.length, start + token.length);
-    });
+    el.focus();
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const textNode = document.createTextNode(token);
+      range.insertNode(textNode);
+      range.setStartAfter(textNode);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } else {
+      el.appendChild(document.createTextNode(token));
+    }
+    syncEditorToTemplate();
   };
 
   const applyFormat = (type) => {
     const el = tplRef.current;
     if (!el) return;
-    const start = el.selectionStart ?? 0;
-    const end = el.selectionEnd ?? 0;
-    const selected = tplBody.slice(start, end);
-
-    if (type === "underline") {
-      const sample = selected || "underlined";
-      const hasUnderline = /\u0332/.test(sample);
-      const transformed = hasUnderline
-        ? sample.replace(/\u0332/g, "")
-        : [...sample]
-            .map((ch) => (ch === "\n" || ch === "\r" ? ch : ch + "\u0332"))
-            .join("");
-      const next = tplBody.slice(0, start) + transformed + tplBody.slice(end);
-      setTplBody(next);
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(start, start + transformed.length);
-      });
-      return;
+    el.focus();
+    if (type === "bold") document.execCommand("bold", false, null);
+    else if (type === "italic") document.execCommand("italic", false, null);
+    else if (type === "underline") document.execCommand("underline", false, null);
+    else if (type === "strike") document.execCommand("strikeThrough", false, null);
+    else if (type === "mono") {
+      const sel = window.getSelection();
+      const selectedText = sel ? sel.toString() : "";
+      document.execCommand(
+        "insertHTML",
+        false,
+        `<code>${selectedText || "code"}</code>`
+      );
     }
-
-    const markers = {
-      bold: ["*", "*", "bold"],
-      italic: ["_", "_", "italic"],
-      strike: ["~", "~", "strikethrough"],
-      mono: ["```", "```", "code"],
-    };
-    const [open, close, fallback] = markers[type];
-
-    if (selected) {
-      const isWrapped =
-        selected.startsWith(open) &&
-        selected.endsWith(close) &&
-        selected.length >= open.length + close.length;
-      const replacement = isWrapped
-        ? selected.slice(open.length, selected.length - close.length)
-        : `${open}${selected}${close}`;
-      const next = tplBody.slice(0, start) + replacement + tplBody.slice(end);
-      setTplBody(next);
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(start, start + replacement.length);
-      });
-    } else {
-      const replacement = `${open}${fallback}${close}`;
-      const next = tplBody.slice(0, start) + replacement + tplBody.slice(end);
-      setTplBody(next);
-      requestAnimationFrame(() => {
-        el.focus();
-        el.setSelectionRange(
-          start + open.length,
-          start + open.length + fallback.length
-        );
-      });
-    }
+    syncEditorToTemplate();
   };
 
   const handleEditorKeyDown = (e) => {
@@ -777,11 +804,12 @@ export default function App() {
                 </button>
                 <span className="fmt-hint">Select text &amp; click format</span>
               </div>
-              <textarea
+              <div
                 ref={tplRef}
-                className="tpl-editor"
-                value={tplBody}
-                onChange={(e) => setTplBody(e.target.value)}
+                className="tpl-editor-rich"
+                contentEditable
+                suppressContentEditableWarning
+                onInput={syncEditorToTemplate}
                 onKeyDown={handleEditorKeyDown}
               />
               <div className="chips">

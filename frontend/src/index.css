@@ -221,14 +221,25 @@ textarea {
   font-size: 15px;
 }
 
-textarea.tpl-editor {
-  font-family: ui-monospace, Consolas, Menlo, monospace;
-  font-size: 13.5px;
+.tpl-editor-rich {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 0 0 7px 7px;
+  padding: 10px 12px;
+  width: 100%;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 14.5px;
   line-height: 1.55;
-  resize: vertical;
-  min-height: 86px;
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
+  min-height: 96px;
+  max-height: 240px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  outline: none;
+}
+
+.tpl-editor-rich:focus {
+  border-color: var(--accent);
 }
 
 .fmt-toolbar {
