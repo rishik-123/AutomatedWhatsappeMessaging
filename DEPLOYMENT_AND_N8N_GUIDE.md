@@ -8,13 +8,16 @@ Architecture: **React (`frontend/`) → Express Backend (`backend/`) → WAHA (`
 ## 1. Run Locally (Development)
 
 ### A. Make sure WAHA is running on `localhost:3000`
+
 Your WAHA session (`default`) should be `WORKING` with `+91 816 956 3052` linked.
 If starting via Docker:
+
 ```bash
 docker run -it --rm -p 3000:3000 --name waha devlikeapro/waha
 ```
 
 ### B. Start the Backend (`http://localhost:5000`)
+
 ```bash
 cd backend
 cp .env.example .env
@@ -23,12 +26,15 @@ npm start
 ```
 
 ### C. Start the React Frontend (`http://localhost:5173`)
+
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
+
 Open `http://localhost:5173`:
+
 - **Step 1**: Verify WAHA session status shows `WORKING` (no Meta Access Token needed). Edit the dynamic message template (`{{1}}` = Name, `{{2}}` = Balance Amount, or any CSV column `{{ColumnName}}`).
 - **Step 2**: Attach any `.csv` or `.xlsx` file (e.g., `balance-reminder-sample.csv`). Rows load immediately.
 - **Step 3**: Preview the live WhatsApp message, send a test, **Send to everyone**, **Send via n8n**, or **Schedule** an automated one-time / daily reminder!
@@ -42,6 +48,7 @@ Import [`n8n/whatsapp-balance-reminder-workflow.json`](n8n/whatsapp-balance-remi
 Here is what goes inside each node:
 
 ### Node 1: `Webhook` (Trigger)
+
 - **HTTP Method**: `POST`
 - **Path**: `whatsapp-reminder`
 - **Respond**: `Using 'Respond to Webhook' Node`
@@ -51,7 +58,9 @@ Here is what goes inside each node:
 - Paste this URL into **Step 1 → n8n Webhook URL** in the React app.
 
 ### Node 2: `Prepare Contacts` (Code Node — JavaScript)
+
 Normalizes phone numbers into WhatsApp `chatId` (`919930419195@c.us`) and formats the dynamic message for each row:
+
 ```javascript
 const payload = $input.first().json.body || $input.first().json;
 const contacts = Array.isArray(payload.contacts) ? payload.contacts : [];
@@ -83,11 +92,13 @@ return contacts.map((c) => {
 ```
 
 ### Node 3: `Loop Over Contacts` (`Split In Batches`)
+
 - **Batch Size**: `1`
 - Connects **done** output (top) → `Respond to Webhook`
 - Connects **loop** output (bottom) → `Send WhatsApp via WAHA`
 
 ### Node 4: `Send WhatsApp via WAHA` (`HTTP Request`)
+
 - **Method**: `POST`
 - **URL**: `={{ ($env.WAHA_URL || 'http://localhost:3000').replace(/\/+$/, '') + '/api/sendText' }}`
   *(If n8n and WAHA are on Render, set n8n environment variable `WAHA_URL` to your WAHA Render URL, or paste `https://your-waha-service.onrender.com/api/sendText` directly.)*
@@ -97,18 +108,22 @@ return contacts.map((c) => {
 - **Body Content Type**: `JSON`
 - **Specify Body**: `Using JSON`
 - **JSON Body**:
+
   ```json
   ={{ JSON.stringify({ chatId: $json.chatId, text: $json.text, session: $json.session }) }}
   ```
 
 ### Node 5: `Wait 2 Seconds` (`Wait`)
+
 - **Wait Amount**: `2`
 - **Unit**: `Seconds`
 - Connects back into `Loop Over Contacts` to avoid WhatsApp rate limits.
 
 ### Node 6: `Respond to Webhook`
+
 - **Respond With**: `JSON`
 - **Response Body**:
+
   ```json
   ={{ JSON.stringify({ ok: true, message: 'All WhatsApp reminders sent via WAHA' }) }}
   ```
@@ -120,6 +135,7 @@ return contacts.map((c) => {
 Render's **Free Web Service** and **Free Docker Web Service** do **not** require a credit card.
 
 ### Option A: Deploy via Docker (`Dockerfile`) on Render (Recommended)
+
 1. Push this repo to GitHub (`rishik-123/AutomatedWhatsappeMessaging`).
 2. Go to [dashboard.render.com](https://dashboard.render.com) → **New +** → **Web Service**.
 3. Connect your GitHub repo.
@@ -136,13 +152,16 @@ Render's **Free Web Service** and **Free Docker Web Service** do **not** require
 6. Click **Deploy Web Service**. Render builds the React frontend and Express backend inside one container and serves the UI + API at your `https://<your-app>.onrender.com` URL.
 
 ### Option B: Run Locally with Docker
+
 ```bash
 docker build -t whatsapp-reminder-app .
 docker run -d -p 5000:5000 --env-file backend/.env --name whatsapp-reminder whatsapp-reminder-app
 ```
+
 Open `http://localhost:5000`.
 
 ### Option C: One-Click Blueprint (`render.yaml`)
+
 1. Go to [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**.
 2. Connect your GitHub repo (`rishik-123/AutomatedWhatsappeMessaging`).
 3. Render reads `render.yaml` and creates `whatsapp-reminder-app` pointing to `https://mhm-waha.onrender.com`.
@@ -151,10 +170,13 @@ Open `http://localhost:5000`.
 > **Important Free-Tier Note**: Render Free Web Services sleep after 15 minutes of inactivity. To keep both `mhm-waha.onrender.com` and your app awake for free, add a free 5-minute HTTP monitor on [UptimeRobot](https://uptimerobot.com) pointing to `https://<your-app>.onrender.com/api/health`.
 
 ### Option B: Free n8n Without a Credit Card
+
 - **Local n8n (100% Free forever)**:
+
   ```bash
   npx n8n
   ```
+
   Opens at `http://localhost:5678`. Import `n8n/whatsapp-balance-reminder-workflow.json`, activate the workflow, and use `http://localhost:5678/webhook/whatsapp-reminder`.
 - **On Render Free Docker Web Service**:
   1. Render Dashboard → **New +** → **Web Service** → **Deploy an existing image from a registry**.
