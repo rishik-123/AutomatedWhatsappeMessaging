@@ -315,6 +315,109 @@ export default function App() {
     });
   };
 
+  const applyFormat = (type) => {
+    const el = tplRef.current;
+    if (!el) return;
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const selected = tplBody.slice(start, end);
+
+    if (type === "underline") {
+      const sample = selected || "underlined";
+      const hasUnderline = /\u0332/.test(sample);
+      const transformed = hasUnderline
+        ? sample.replace(/\u0332/g, "")
+        : [...sample]
+            .map((ch) => (ch === "\n" || ch === "\r" ? ch : ch + "\u0332"))
+            .join("");
+      const next = tplBody.slice(0, start) + transformed + tplBody.slice(end);
+      setTplBody(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start, start + transformed.length);
+      });
+      return;
+    }
+
+    const markers = {
+      bold: ["*", "*", "bold"],
+      italic: ["_", "_", "italic"],
+      strike: ["~", "~", "strikethrough"],
+      mono: ["```", "```", "code"],
+    };
+    const [open, close, fallback] = markers[type];
+
+    if (selected) {
+      const isWrapped =
+        selected.startsWith(open) &&
+        selected.endsWith(close) &&
+        selected.length >= open.length + close.length;
+      const replacement = isWrapped
+        ? selected.slice(open.length, selected.length - close.length)
+        : `${open}${selected}${close}`;
+      const next = tplBody.slice(0, start) + replacement + tplBody.slice(end);
+      setTplBody(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(start, start + replacement.length);
+      });
+    } else {
+      const replacement = `${open}${fallback}${close}`;
+      const next = tplBody.slice(0, start) + replacement + tplBody.slice(end);
+      setTplBody(next);
+      requestAnimationFrame(() => {
+        el.focus();
+        el.setSelectionRange(
+          start + open.length,
+          start + open.length + fallback.length
+        );
+      });
+    }
+  };
+
+  const handleEditorKeyDown = (e) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const key = e.key.toLowerCase();
+    if (key === "b") {
+      e.preventDefault();
+      applyFormat("bold");
+    } else if (key === "i") {
+      e.preventDefault();
+      applyFormat("italic");
+    } else if (key === "u") {
+      e.preventDefault();
+      applyFormat("underline");
+    }
+  };
+
+  const renderWhatsAppFormatted = (text) => {
+    const parts = [];
+    const regex = /(```[^`]+```|\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~)/g;
+    let lastIndex = 0;
+    let match;
+    let key = 0;
+    while ((match = regex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        parts.push(text.slice(lastIndex, match.index));
+      }
+      const token = match[0];
+      if (token.startsWith("```")) {
+        parts.push(<code key={key++}>{token.slice(3, -3)}</code>);
+      } else if (token.startsWith("*")) {
+        parts.push(<strong key={key++}>{token.slice(1, -1)}</strong>);
+      } else if (token.startsWith("_")) {
+        parts.push(<em key={key++}>{token.slice(1, -1)}</em>);
+      } else if (token.startsWith("~")) {
+        parts.push(<del key={key++}>{token.slice(1, -1)}</del>);
+      }
+      lastIndex = regex.lastIndex;
+    }
+    if (lastIndex < text.length) {
+      parts.push(text.slice(lastIndex));
+    }
+    return parts;
+  };
+
   const sendOne = async (num, message) => {
     try {
       const res = await fetch(`${API_BASE}/api/send`, {
@@ -629,13 +732,58 @@ export default function App() {
               <label>
                 Editable dynamic message ({"{{1}}"} = Name, {"{{2}}"} = Balance
                 amount)
-                <textarea
-                  ref={tplRef}
-                  className="tpl-editor"
-                  value={tplBody}
-                  onChange={(e) => setTplBody(e.target.value)}
-                />
               </label>
+              <div className="fmt-toolbar" role="toolbar" aria-label="Message formatting">
+                <button
+                  type="button"
+                  className="fmt-btn"
+                  title="Bold (Ctrl+B)"
+                  onClick={() => applyFormat("bold")}
+                >
+                  <b>B</b>
+                </button>
+                <button
+                  type="button"
+                  className="fmt-btn"
+                  title="Italic (Ctrl+I)"
+                  onClick={() => applyFormat("italic")}
+                >
+                  <i>I</i>
+                </button>
+                <button
+                  type="button"
+                  className="fmt-btn"
+                  title="Underline (Ctrl+U)"
+                  onClick={() => applyFormat("underline")}
+                >
+                  <u>U</u>
+                </button>
+                <button
+                  type="button"
+                  className="fmt-btn"
+                  title="Strikethrough"
+                  onClick={() => applyFormat("strike")}
+                >
+                  <s>S</s>
+                </button>
+                <span className="fmt-sep" />
+                <button
+                  type="button"
+                  className="fmt-btn"
+                  title="Monospace"
+                  onClick={() => applyFormat("mono")}
+                >
+                  {"</>"}
+                </button>
+                <span className="fmt-hint">Select text &amp; click format</span>
+              </div>
+              <textarea
+                ref={tplRef}
+                className="tpl-editor"
+                value={tplBody}
+                onChange={(e) => setTplBody(e.target.value)}
+                onKeyDown={handleEditorKeyDown}
+              />
               <div className="chips">
                 <span className="hint" style={{ margin: 0 }}>
                   Insert variable:
@@ -827,7 +975,7 @@ Example Person B,9000000002,4800`}
 
             <div className="preview">
               {firstValid
-                ? fillBody(firstValid.p, firstValid.row)
+                ? renderWhatsAppFormatted(fillBody(firstValid.p, firstValid.row))
                 : people.length
                 ? "No row has a name, a valid number and an amount yet."
                 : "Load a list to see the live message preview."}
