@@ -93,7 +93,7 @@ const cellAt = (row, i) => (i >= 0 && i < row.length ? row[i] : "");
 export default function App() {
   // Step 1: WAHA & Message Settings (no access token!)
   const [senderPhone, setSenderPhone] = useState("+91 816 956 3052");
-  const [wahaUrl, setWahaUrl] = useState("http://localhost:3000");
+  const [wahaUrl, setWahaUrl] = useState("https://mhm-waha.onrender.com");
   const [wahaSession, setWahaSession] = useState("default");
   const [n8nWebhookUrl, setN8nWebhookUrl] = useState("");
   const [tplBody, setTplBody] = useState(DEFAULT_TEMPLATE);
@@ -611,7 +611,7 @@ export default function App() {
                   type="text"
                   value={wahaUrl}
                   onChange={(e) => setWahaUrl(e.target.value)}
-                  placeholder="http://localhost:3000"
+                  placeholder="https://mhm-waha.onrender.com"
                 />
               </label>
               <label className="wide">

@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = process.env.PORT || 5000;
-const DEFAULT_WAHA_URL = (process.env.WAHA_URL || "http://localhost:3000").replace(/\/+$/, "");
+const DEFAULT_WAHA_URL = (process.env.WAHA_URL || "https://mhm-waha.onrender.com").replace(/\/+$/, "");
 const DEFAULT_SESSION = process.env.WAHA_SESSION || "default";
 const DEFAULT_SENDER = process.env.SENDER_PHONE || "+91 816 956 3052";
 const WAHA_API_KEY = process.env.WAHA_API_KEY || "";

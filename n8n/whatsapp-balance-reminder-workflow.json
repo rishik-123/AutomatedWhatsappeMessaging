@@ -39,7 +39,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ ($env.WAHA_URL || 'http://localhost:3000').replace(/\\/+$/, '') + '/api/sendText' }}",
+        "url": "={{ ($env.WAHA_URL || 'https://mhm-waha.onrender.com').replace(/\\/+$/, '') + '/api/sendText' }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [

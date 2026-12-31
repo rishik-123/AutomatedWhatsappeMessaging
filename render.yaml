@@ -1,5 +1,5 @@
 services:
-  # 1. React Frontend + Node/Express Backend (100% Free Tier, No Card Required)
+  # React Frontend + Node/Express Backend (100% Free Tier, No Card Required)
   - type: web
     name: whatsapp-reminder-app
     runtime: node
@@ -14,24 +14,6 @@ services:
       - key: WAHA_SESSION
         value: default
       - key: WAHA_URL
-        fromService:
-          type: web
-          name: waha-whatsapp-api
-          property: url
+        value: https://mhm-waha.onrender.com
       - key: N8N_WEBHOOK_URL
         value: ""
-
-  # 2. WAHA (WhatsApp HTTP API) - Free Docker Web Service on Render
-  - type: web
-    name: waha-whatsapp-api
-    runtime: image
-    image:
-      url: devlikeapro/waha:latest
-    plan: free
-    envVars:
-      - key: WHATSAPP_DEFAULT_ENGINE
-        value: WEBJS
-      - key: WAHA_DASHBOARD_ENABLED
-        value: "true"
-      - key: WAHA_PRINT_QR
-        value: "true"
